@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>WeatherNow — Live Weather App</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Nunito',sans-serif;min-height:100vh;background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);display:flex;align-items:center;justify-content:center;padding:20px}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useCallback } = React;
+
+// ⚠️  Replace with your free API key from openweathermap.org
+const API_KEY = "YOUR_API_KEY_HERE";
+const API_URL = "https://api.openweathermap.org/data/2.5/weather";
+
+const WEATHER_GRADIENTS = {
+  Clear:       "linear-gradient(135deg,#f7971e,#ffd200)",
+  Clouds:      "linear-gradient(135deg,#bdc3c7,#2c3e50)",
+  Rain:        "linear-gradient(135deg,#3a7bd5,#3a6073)",
+  Drizzle:     "linear-gradient(135deg,#56ccf2,#2f80ed)",
+  Thunderstorm:"linear-gradient(135deg,#232526,#414345)",
+  Snow:        "linear-gradient(135deg,#e0eafc,#cfdef3)",
+  Mist:        "linear-gradient(135deg,#606c88,#3f4c6b)",
+  default:     "linear-gradient(135deg,#0f2027,#2c5364)",
+};
+
+const WEATHER_ICONS = {
+  Clear:"☀️", Clouds:"☁️", Rain:"🌧️", Drizzle:"🌦️",
+  Thunderstorm:"⛈️", Snow:"❄️", Mist:"🌫️", Fog:"🌫️", Haze:"🌫️",
+};
+
+function WeatherCard({ data }) {
+  const main = data.weather[0].main;
+  const grad = WEATHER_GRADIENTS[main] || WEATHER_GRADIENTS.default;
+  const icon = WEATHER_ICONS[main] || "🌡️";
+
+  return (
+    <div style={{background:grad,borderRadius:24,padding:'36px 32px',color:'#fff',minWidth:320,maxWidth:400,width:'100%',boxShadow:'0 20px 60px rgba(0,0,0,.4)'}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:24}}>
+        <div>
+          <div style={{fontSize:'1.7rem',fontWeight:800,lineHeight:1}}>{data.name}, {data.sys.country}</div>
+          <div style={{fontSize:'.9rem',opacity:.8,marginTop:4,fontWeight:500}}>{data.weather[0].description}</div>
+        </div>
+        <div style={{fontSize:'3.5rem',lineHeight:1}}>{icon}</div>
+      </div>
+
+      <div style={{fontSize:'5rem',fontWeight:800,lineHeight:1,marginBottom:24,letterSpacing:'-3px'}}>
+        {Math.round(data.main.temp)}°
+        <span style={{fontSize:'1.5rem',fontWeight:400,opacity:.7}}>C</span>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+        {[
+          {label:'Feels like', value:`${Math.round(data.main.feels_like)}°C`},
+          {label:'Humidity', value:`${data.main.humidity}%`},
+          {label:'Wind', value:`${Math.round(data.wind.speed)} m/s`},
+          {label:'Pressure', value:`${data.main.pressure} hPa`},
+        ].map(item => (
+          <div key={item.label} style={{background:'rgba(255,255,255,.15)',borderRadius:12,padding:'12px 16px',backdropFilter:'blur(4px)'}}>
+            <div style={{fontSize:'.75rem',opacity:.7,fontWeight:600,textTransform:'uppercase',letterSpacing:'.05em'}}>{item.label}</div>
+            <div style={{fontSize:'1.1rem',fontWeight:700,marginTop:4}}>{item.value}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [city, setCity] = useState('');
+  const [weather, setWeather] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const fetchWeather = useCallback(async (cityName) => {
+    if (!cityName.trim()) return;
+    setLoading(true);
+    setError('');
+    setWeather(null);
+
+    // Demo mode: if no API key, show mock data
+    if (API_KEY === "YOUR_API_KEY_HERE") {
+      await new Promise(r => setTimeout(r, 800));
+      setWeather({
+        name: cityName,
+        sys: { country: "BE" },
+        weather: [{ main: "Clear", description: "clear sky" }],
+        main: { temp: 18, feels_like: 16, humidity: 62, pressure: 1013 },
+        wind: { speed: 4.2 },
+      });
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_URL}?q=${encodeURIComponent(cityName)}&appid=${API_KEY}&units=metric`);
+      if (!res.ok) {
+        if (res.status === 404) throw new Error("City not found. Try a different name.");
+        if (res.status === 401) throw new Error("Invalid API key. Get a free one at openweathermap.org");
+        throw new Error("Something went wrong. Please try again.");
+      }
+      const data = await res.json();
+      setWeather(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    fetchWeather(city);
+  };
+
+  return (
+    <div style={{width:'100%',maxWidth:420,display:'flex',flexDirection:'column',alignItems:'center',gap:20}}>
+      <div style={{textAlign:'center',color:'#fff'}}>
+        <h1 style={{fontSize:'2rem',fontWeight:800,letterSpacing:'-.02em'}}>WeatherNow 🌍</h1>
+        <p style={{opacity:.7,fontSize:'.9rem',marginTop:4}}>Real-time weather for any city</p>
+      </div>
+
+      <form onSubmit={handleSubmit} style={{display:'flex',gap:8,width:'100%'}}>
+        <input
+          value={city} onChange={e=>setCity(e.target.value)}
+          placeholder="Enter city name..."
+          style={{flex:1,border:'none',borderRadius:12,padding:'14px 18px',fontSize:'1rem',background:'rgba(255,255,255,.15)',color:'#fff',backdropFilter:'blur(8px)',outline:'none',fontFamily:'Nunito,sans-serif'}}
+        />
+        <button type="submit" disabled={loading}
+          style={{background:'#fff',color:'#2c5364',border:'none',borderRadius:12,padding:'14px 20px',fontWeight:700,fontSize:'.95rem',cursor:'pointer',fontFamily:'Nunito,sans-serif',opacity:loading?.6:1}}>
+          {loading ? '...' : 'Search'}
+        </button>
+      </form>
+
+      {error && (
+        <div style={{background:'rgba(239,68,68,.2)',border:'1px solid rgba(239,68,68,.4)',color:'#fecaca',borderRadius:12,padding:'12px 16px',width:'100%',fontSize:'.875rem'}}>
+          ⚠️ {error}
+        </div>
+      )}
+
+      {loading && (
+        <div style={{color:'rgba(255,255,255,.7)',fontSize:'1rem'}}>Fetching weather data...</div>
+      )}
+
+      {weather && <WeatherCard data={weather}/>}
+
+      {!weather && !loading && (
+        <div style={{color:'rgba(255,255,255,.4)',fontSize:'.85rem',textAlign:'center'}}>
+          Try: Brussels, London, Tokyo, New York
+          {API_KEY === "YOUR_API_KEY_HERE" && (
+            <div style={{marginTop:8,color:'rgba(255,200,100,.6)'}}>
+              ⚡ Demo mode — add your API key for live data
+            </div>
+          )}
+        </div>
+      )}
+
+      <p style={{color:'rgba(255,255,255,.3)',fontSize:'.75rem'}}>Built with React · by Yurii Hohol</p>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
